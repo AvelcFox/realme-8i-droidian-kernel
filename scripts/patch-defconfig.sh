@@ -6,6 +6,11 @@ DEFCONFIG="${2:-arch/arm64/configs/spaced_defconfig}"
 
 cd "$KERNEL_DIR"
 
+# Remove dangling KernelSU references if submodule isn't checked out (not needed for Droidian)
+if [ ! -f drivers/kernelsu/Kconfig ]; then
+    sed -i '/kernelsu/d' drivers/Kconfig drivers/Makefile || true
+fi
+
 echo "=== Applying Halium / Droidian kernel config flags to $DEFCONFIG ==="
 
 set_opt() {
