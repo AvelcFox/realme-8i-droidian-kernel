@@ -35,7 +35,7 @@ jobs:
           Pin-Priority: 1001
           EOF
           apt-get update
-          apt-get install -y \
+          apt-get install -y --allow-downgrades \
             libglib2.0-dev libglibutil-dev libgbinder-dev \
             libgbinder-radio-dev ofono-dev libofonobinderpluginext-dev \
             libandroid-properties-dev
