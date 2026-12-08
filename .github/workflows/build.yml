@@ -1,0 +1,119 @@
+name: Build Droidian Halium Boot Image (Realme 8i / spaced)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout builder repo
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache cpio curl flex git \
+            libelf-dev libncurses-dev libssl-dev libarchive-tools \
+            libc++-dev libc++abi-dev python3 python-is-python3 \
+            xz-utils zip zstd
+
+      - name: Clone Realme 8i (spaced) kernel source
+        run: |
+          git clone --depth=1 -b pure-rui4 \
+            https://github.com/realme-mt6781-dev/kernel_realme_spaced.git kernel
+
+      - name: Download Clang 17 toolchain
+        run: |
+          git clone --depth=1 \
+            https://gitlab.com/HELLINFIX/aosp-clang-17.0.0.git clang
+
+      - name: Patch spaced_defconfig for Halium / Droidian
+        run: |
+          chmod +x scripts/patch-defconfig.sh
+          ./scripts/patch-defconfig.sh kernel arch/arm64/configs/spaced_defconfig
+
+      - name: Build kernel (Image.gz)
+        run: |
+          cd kernel
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export KBUILD_BUILD_USER=droidian
+          export KBUILD_BUILD_HOST=spaced
+          export PATH="${GITHUB_WORKSPACE}/clang/bin:${PATH}"
+
+          MAKE_ARGS=(
+            O=out
+            ARCH=arm64
+            CC=clang
+            CLANG_TRIPLE=aarch64-linux-gnu-
+            CROSS_COMPILE="${GITHUB_WORKSPACE}/clang/bin/aarch64-linux-gnu-"
+            CROSS_COMPILE_ARM32="${GITHUB_WORKSPACE}/clang/bin/arm-linux-gnueabi-"
+            LLVM=1
+            LLVM_IAS=1
+            LD=ld.lld
+            AR=llvm-ar
+            NM=llvm-nm
+            OBJCOPY=llvm-objcopy
+            OBJDUMP=llvm-objdump
+            READELF=llvm-readelf
+            OBJSIZE=llvm-size
+            STRIP=llvm-strip
+            CONFIG_NO_ERROR_ON_MISMATCH=y
+          )
+
+          make -j"$(nproc)" "${MAKE_ARGS[@]}" spaced_defconfig
+          # Re-run Halium check against resolved .config
+          if [ -x /tmp/check-kernel-config ]; then
+            /tmp/check-kernel-config out/.config -w || true
+            make -j"$(nproc)" "${MAKE_ARGS[@]}" olddefconfig
+            /tmp/check-kernel-config out/.config || true
+          fi
+
+          make -j"$(nproc)" "${MAKE_ARGS[@]}" Image.gz 2>&1 | tee ../build.log
+          ls -lh out/arch/arm64/boot/Image.gz
+
+      - name: Download Halium initramfs (dynparts) and mkbootimg
+        run: |
+          mkdir -p tools
+          curl -fsSL \
+            https://github.com/halium/initramfs-tools-halium/releases/download/dynparts-lvm/initrd.img-touch-arm64 \
+            -o tools/initrd.img
+          curl -fsSL \
+            https://android.googlesource.com/platform/system/tools/mkbootimg/+archive/refs/heads/main.tar.gz \
+            -o tools/mkbootimg.tar.gz
+          mkdir -p tools/mkbootimg
+          tar -xzf tools/mkbootimg.tar.gz -C tools/mkbootimg
+
+      - name: Pack halium-boot.img
+        run: |
+          python3 tools/mkbootimg/mkbootimg.py \
+            --kernel kernel/out/arch/arm64/boot/Image.gz \
+            --ramdisk tools/initrd.img \
+            --dtb prebuilt/dtb.img \
+            --header_version 2 \
+            --pagesize 2048 \
+            --base 0x40078000 \
+            --kernel_offset 0x00008000 \
+            --ramdisk_offset 0x07c08000 \
+            --tags_offset 0x0bc08000 \
+            --dtb_offset 0x0bc08000 \
+            --cmdline "bootopt=64S3,32N2,64N2 androidboot.serialconsole=0 androidboot.init_fatal_reboot_target=recovery selinux=0" \
+            --output halium-boot.img
+          ls -lh halium-boot.img
+
+      - name: Upload halium-boot.img and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realme-8i-spaced-halium-boot
+          path: |
+            halium-boot.img
+            kernel/out/.config
+            kernel/out/arch/arm64/boot/Image.gz
+            build.log
+          if-no-files-found: warn
