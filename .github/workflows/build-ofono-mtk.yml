@@ -15,6 +15,11 @@ jobs:
     steps:
       - name: Add Droidian apt repository and install build dependencies
         run: |
+          cat << 'EOF' > /etc/apt/preferences.d/droidian
+          Package: *
+          Pin: origin releases.droidian.org
+          Pin-Priority: 1001
+          EOF
           apt-get update
           apt-get install -y ca-certificates curl gnupg git build-essential pkg-config
           cat << 'EOF' > /etc/apt/sources.list.d/droidian.sources
@@ -23,6 +28,11 @@ jobs:
           Suites: rolling
           Components: main
           Trusted: yes
+          EOF
+          cat << 'EOF' > /etc/apt/preferences.d/droidian
+          Package: *
+          Pin: origin releases.droidian.org
+          Pin-Priority: 1001
           EOF
           apt-get update
           apt-get install -y \
