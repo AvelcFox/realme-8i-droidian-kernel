@@ -32,9 +32,9 @@ jobs:
 
       - name: Clone and build ofono-binder-plugin-ext-mtk
         run: |
-          git clone --depth=1 https://github.com/droidian/ofono-binder-plugin-ext-mtk.git
+          git clone --depth=1 -b group/next/upgrade-gbinder https://github.com/droidian/ofono-binder-plugin-ext-mtk.git
           cd ofono-binder-plugin-ext-mtk
-          make -j"$(nproc)" release
+          make -j"$(nproc)" CFLAGS="-DOFONO_API_SUBJECT_TO_CHANGE" release
           ls -lh build/release/mtkbinderpluginext.so
 
       - name: Upload mtkbinderpluginext.so
