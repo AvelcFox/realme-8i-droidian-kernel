@@ -17,13 +17,12 @@ jobs:
         run: |
           apt-get update
           apt-get install -y ca-certificates curl gnupg git build-essential pkg-config
-          curl -fsSL https://releases.droidian.org/droidian.gpg -o /etc/apt/trusted.gpg.d/droidian.gpg
           cat << 'EOF' > /etc/apt/sources.list.d/droidian.sources
           Types: deb
-          URIs: https://releases.droidian.org/snapshots/current/
+          URIs: http://releases.droidian.org/snapshots/current/
           Suites: rolling
           Components: main
-          Signed-By: /etc/apt/trusted.gpg.d/droidian.gpg
+          Trusted: yes
           EOF
           apt-get update
           apt-get install -y \
