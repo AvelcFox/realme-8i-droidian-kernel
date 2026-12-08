@@ -32,7 +32,7 @@ jobs:
 
       - name: Clone and build ofono-binder-plugin-ext-mtk
         run: |
-          git clone --depth=1 https://github.com/FuriLabs/ofono-binder-plugin-ext-mtk.git
+          git clone --depth=1 https://github.com/droidian/ofono-binder-plugin-ext-mtk.git
           cd ofono-binder-plugin-ext-mtk
           make -j"$(nproc)" release
           ls -lh build/release/mtkbinderpluginext.so
