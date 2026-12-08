@@ -1,0 +1,45 @@
+name: Build ofono-binder-plugin-ext-mtk (arm64)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-ofono-mtk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: debian:trixie-slim
+
+    steps:
+      - name: Add Droidian apt repository and install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y ca-certificates curl gnupg git build-essential pkg-config
+          curl -fsSL https://releases.droidian.org/droidian.gpg -o /etc/apt/trusted.gpg.d/droidian.gpg
+          cat << 'EOF' > /etc/apt/sources.list.d/droidian.sources
+          Types: deb
+          URIs: https://releases.droidian.org/snapshots/current/
+          Suites: rolling
+          Components: main
+          Signed-By: /etc/apt/trusted.gpg.d/droidian.gpg
+          EOF
+          apt-get update
+          apt-get install -y \
+            libglib2.0-dev libglibutil-dev libgbinder-dev \
+            libgbinder-radio-dev ofono-dev libofonobinderpluginext-dev \
+            libandroid-properties-dev
+
+      - name: Clone and build ofono-binder-plugin-ext-mtk
+        run: |
+          git clone --depth=1 https://github.com/FuriLabs/ofono-binder-plugin-ext-mtk.git
+          cd ofono-binder-plugin-ext-mtk
+          make -j"$(nproc)" release
+          ls -lh build/release/mtkbinderpluginext.so
+
+      - name: Upload mtkbinderpluginext.so
+        uses: actions/upload-artifact@v4
+        with:
+          name: ofono-binder-plugin-ext-mtk-arm64
+          path: ofono-binder-plugin-ext-mtk/build/release/mtkbinderpluginext.so
